@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -25,6 +26,11 @@ namespace Pinball
         public MainWindow()
         {
             InitializeComponent();
+            this.Loaded += MainWindow_Loaded;
+        }
+
+        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        {
             InitializeGame();
         }
 
@@ -34,11 +40,14 @@ namespace Pinball
             gameTimer.Interval = TimeSpan.FromMilliseconds(16); // ~60 FPS
             gameTimer.Tick += GameTimer_Tick;
 
-            // Initial ball position and velocity
-            ballX = 180;
-            ballY = 550;
+            // CRITICAL FIX: Manually set the initial position to match the XAML.
+            // This ensures the logical position is in sync with the visual one from the start.
+            ballX = 150;
+            ballY = 10;
+
+            // Initial velocity, so the ball starts falling
             ballVelocityX = 0;
-            ballVelocityY = 5; // The ball is initially at rest
+            ballVelocityY = 0.01;
 
             gameTimer.Start();
         }
@@ -46,7 +55,7 @@ namespace Pinball
         private void GameTimer_Tick(object sender, EventArgs e)
         {
             // 1. Apply gravity (acceleration)
-            ballVelocityY += 0.5; // Simple gravity
+            ballVelocityY += 0.05; // Simple gravity
 
             // 2. Update ball position
             ballX += ballVelocityX;
@@ -55,44 +64,48 @@ namespace Pinball
             // 3. Collision Detection (simplified)
             CheckForCollisions();
 
+            // 4. Update the UI: Set the position of the Pinball element directly.
+            //    This is the crucial step that connects your logic to the visuals.
             Canvas.SetLeft(Pinball, ballX);
             Canvas.SetTop(Pinball, ballY);
 
-            // 4. Update the UI using the TranslateTransform
-            PinballTransform.X = ballX - 180;
-            PinballTransform.Y = ballY - 550;
             // 5. Check game over conditions
             // ...
         }
 
         private void CheckForCollisions()
         {
-            // Collision with walls
+            // Get the current boundaries of the ball
             Rect ballBounds = new Rect(ballX, ballY, Pinball.Width, Pinball.Height);
-            // Collision with walls - Now using the correct method
-            Rect topWallBounds = new Rect(Canvas.GetLeft(TopWall), Canvas.GetTop(TopWall), TopWall.Width, TopWall.Height);
-            Rect leftWallBounds = new Rect(Canvas.GetLeft(LeftWall), Canvas.GetTop(LeftWall), LeftWall.Width, LeftWall.Height);
-            Rect rightWallBounds = new Rect(Canvas.GetLeft(RightWall), Canvas.GetTop(RightWall), RightWall.Width, RightWall.Height);
 
-            if (topWallBounds.IntersectsWith(ballBounds) || ballY <= 0)
+            // Collision with walls
+            if (ballY <= 0)
             {
-                ballVelocityY *= -1;
+                ballY = 0;
+                ballVelocityY *= -0.01;
             }
-            if (leftWallBounds.IntersectsWith(ballBounds) || ballX <= 0)
+            if (ballX <= 0)
             {
-                ballVelocityX *= -1;
+                ballX = 0;
+                ballVelocityX *= -0.01;
             }
-            if (rightWallBounds.IntersectsWith(ballBounds) || ballX >= GameCanvas.Width - Pinball.Width)
+            if (ballX >= GameCanvas.ActualWidth - Pinball.Width)
             {
-                ballVelocityX *= -1;
+                ballX = GameCanvas.ActualWidth - Pinball.Width;
+                ballVelocityX *= -0.01;
+            }
+            if (ballY >= GameCanvas.ActualHeight - Pinball.Height)
+            {
+                ballY = GameCanvas.ActualHeight - Pinball.Height;
+                ballVelocityY *= -0.01;
             }
 
             // Collision with bumper
             Rect bumperBounds = new Rect(Canvas.GetLeft(Bumper1), Canvas.GetTop(Bumper1), Bumper1.Width, Bumper1.Height);
             if (bumperBounds.IntersectsWith(ballBounds))
             {
-                ballVelocityX *= -1.5;
-                ballVelocityY *= -1.5;
+                ballVelocityX *= -0.05;
+                ballVelocityY *= -0.05;
             }
 
             // Collision with flipper
@@ -119,15 +132,6 @@ namespace Pinball
                 ballVelocityX = -Math.Cos(flipperAngle * Math.PI / 180) * forceMagnitude;
                 ballVelocityY = -Math.Sin(flipperAngle * Math.PI / 180) * forceMagnitude;
             }
-
-            // Collision with a bumper (e.g., `Bumper1`)
-            var bumperRect = new Rect(Canvas.GetLeft(Bumper1), Canvas.GetTop(Bumper1), Bumper1.Width, Bumper1.Height);
-            var ballRect = new Rect(ballX, ballY, Pinball.Width, Pinball.Height);
-
-
-            // Collision with flippers
-            // This is more complex as it involves user input and rotational physics.
-            // You'd check for a collision and then apply a force based on the flipper's angle and rotation speed.
         }
 
         /// <summary>
@@ -151,7 +155,6 @@ namespace Pinball
                 isRightFlipperUp = true;
                 AnimateFlipperUp(RightFlipper);
             }
-            // Add logic for Key.M for the right flipper
         }
 
         private void Window_KeyUp(object sender, KeyEventArgs e)
@@ -172,8 +175,8 @@ namespace Pinball
         {
             DoubleAnimation rotateAnimation = new DoubleAnimation();
             rotateAnimation.From = 0;
-            rotateAnimation.To = -45; // Rotate up to 45 degrees
-            if(flipper == RightFlipper) { rotateAnimation.To = 45; }
+            rotateAnimation.To = -45;
+            if (flipper == RightFlipper) { rotateAnimation.To = 45; }
             rotateAnimation.Duration = TimeSpan.FromMilliseconds(100);
 
             RotateTransform rotateTransform = (RotateTransform)flipper.RenderTransform;
@@ -183,9 +186,9 @@ namespace Pinball
         private void AnimateFlipperDown(Path flipper)
         {
             DoubleAnimation rotateAnimation = new DoubleAnimation();
-            rotateAnimation.From = -45;                        
+            rotateAnimation.From = -45;
             if (flipper == RightFlipper) { rotateAnimation.From = 45; }
-            rotateAnimation.To = 0; // Rotate back to original position            
+            rotateAnimation.To = 0;
             rotateAnimation.Duration = TimeSpan.FromMilliseconds(100);
 
             RotateTransform rotateTransform = (RotateTransform)flipper.RenderTransform;

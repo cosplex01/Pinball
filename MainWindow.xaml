@@ -33,10 +33,7 @@
             </Path>
             
             <Ellipse x:Name="Pinball" Width="20" Height="20" Fill="White"
-                     Canvas.Left="180" Canvas.Top="550">
-                <Ellipse.RenderTransform>
-                    <TranslateTransform x:Name="PinballTransform" />
-                </Ellipse.RenderTransform>
+                     Canvas.Left="150" Canvas.Top="20">
             </Ellipse>
 
         </Canvas>
